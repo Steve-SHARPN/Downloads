@@ -110,11 +110,14 @@ body.snow .ctrl[data-mode=bokeh], body:not(.snow) .ctrl[data-mode=snow] { displa
 .kept-item .promote:hover { background: var(--accent); color: #062b37; }
 .kept-item .name { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 6px; font-size: 12px; text-align: left; background: linear-gradient(transparent, rgba(0,0,0,.7)); }
 .hint { margin: 0 0 4px; color: var(--muted); font-size: 12.5px; }
-.frame canvas { cursor: crosshair; touch-action: none; }
-.marker { position: absolute; width: 32px; height: 32px; margin: -16px 0 0 -16px; pointer-events: none; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+.frame canvas { cursor: default; }
+.marker { position: absolute; width: 32px; height: 32px; margin: -16px 0 0 -16px; cursor: grab; touch-action: none; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+.marker::before { content: ""; position: absolute; inset: -10px; border-radius: 50%; }
+.frame.dragging .marker { cursor: grabbing; }
+.frame.picking .marker { pointer-events: none; }
 .marker svg { display: block; }
 .frame:hover .marker, .frame.dragging .marker { opacity: 1; }
-.frame.dragging canvas { cursor: grabbing !important; }
+.frame.dragging, .frame.dragging canvas { cursor: grabbing !important; }
 .frame.hide-marker .marker { display: none; }
 .frame { flex: none; }
 #keptList { max-height: 216px; overflow-y: auto; padding-right: 4px; }
@@ -342,7 +345,7 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
     </details>
     <details open>
       <summary>Placement</summary>
-      <p class="hint">Tip: drag the ✥ arrows on the preview to move the cluster centre.</p>
+      <p class="hint">Tip: drag the ✥ arrows on the preview to move the cluster centre. The arrows must be showing to drag them.</p>
       <label class="check"><input type="checkbox" id="markerToggle" checked> Show cluster centre point</label>
       <div id="grpPlace"></div>
       <p class="hint clear-hint">Keep areas clear of shapes, for example to leave room for a title.</p>
@@ -1097,20 +1100,18 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
     $("focusX").value = params.focusX; $("focusY").value = params.focusY;
     showVal("focusX"); showVal("focusY"); activeKey = null; schedule();
   }
-  preview.addEventListener("pointerdown", e => { dragging = true; frame.classList.add("dragging"); preview.setPointerCapture(e.pointerId); dragTo(e); });
-  // Hand cursor over the cluster centre circle, closed hand while dragging.
-  function overMarker(e) {
-    if (frame.classList.contains("hide-marker")) return false;
+  // Only the marker itself starts a drag, so touching the image still scrolls the page.
+  let grabDX = 0, grabDY = 0;
+  marker.addEventListener("pointerdown", e => {
+    e.preventDefault();
     const m = marker.getBoundingClientRect();
-    return Math.hypot(e.clientX - (m.left + m.width / 2), e.clientY - (m.top + m.height / 2)) <= 18;
-  }
-  preview.addEventListener("pointermove", e => {
-    if (dragging) dragTo(e);
-    preview.style.cursor = frame.classList.contains("picking") ? "" : dragging ? "grabbing" : overMarker(e) ? "grab" : "";
+    grabDX = e.clientX - (m.left + m.width / 2); grabDY = e.clientY - (m.top + m.height / 2);
+    dragging = true; frame.classList.add("dragging"); marker.setPointerCapture(e.pointerId);
   });
-  const endDrag = () => { dragging = false; frame.classList.remove("dragging"); };
-  preview.addEventListener("pointerup", endDrag);
-  preview.addEventListener("pointercancel", endDrag);
+  marker.addEventListener("pointermove", e => { if (dragging) dragTo({ clientX: e.clientX - grabDX, clientY: e.clientY - grabDY }); });
+  const endDrag = () => { if (!dragging) return; dragging = false; frame.classList.remove("dragging"); };
+  marker.addEventListener("pointerup", endDrag);
+  marker.addEventListener("pointercancel", endDrag);
 
   // eyedropper: the system one where the browser allows it, otherwise pick from the preview
   let pickFromPreview = null;
