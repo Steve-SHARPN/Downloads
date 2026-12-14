@@ -158,6 +158,9 @@ input[type=range] { width: 100%; accent-color: var(--accent); margin: 2px 0; }
 .picker .hue { -webkit-appearance: none; appearance: none; width: 100%; height: 14px; border-radius: 7px; background: linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00); margin: 0; }
 .picker .hue::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 2px solid #062b37; }
 .picker .hue::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 2px solid #062b37; }
+.picker .hsl { display: grid; grid-template-columns: 12px 1fr 48px; gap: 8px 8px; align-items: center; }
+.picker .hsl label { font-weight: 600; text-align: center; }
+.picker input.pnum { width: 100%; box-sizing: border-box; font: 13px var(--font-body); color: var(--text); background: #062b37; border: 1px solid var(--line); border-radius: 5px; padding: 3px 4px; text-align: right; }
 .picker .prow { display: flex; gap: 8px; align-items: center; }
 .picker .prev { width: 34px; height: 34px; border-radius: 5px; border: 1px solid var(--line); flex: none; }
 .picker label { color: var(--muted); font-size: 12px; }
@@ -379,7 +382,11 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
 <div class="toast" id="toast" role="status"></div>
 <div class="picker" id="picker" role="dialog" aria-label="Colour picker">
   <canvas id="pkSV" width="216" height="140" aria-label="Saturation and brightness"></canvas>
-  <input type="range" class="hue" id="pkHue" min="0" max="360" step="1" aria-label="Hue">
+  <div class="hsl">
+    <label for="pkHue" title="Hue">H</label><input type="range" class="hue" id="pkHue" min="0" max="360" step="1" aria-label="Hue"><input type="number" class="pnum" id="pkHueN" min="0" max="360" step="1" aria-label="Hue in degrees">
+    <label for="pkSat" title="Saturation">S</label><input type="range" class="hue" id="pkSat" min="0" max="100" step="1" aria-label="Saturation"><input type="number" class="pnum" id="pkSatN" min="0" max="100" step="1" aria-label="Saturation in per cent">
+    <label for="pkLit" title="Lightness">L</label><input type="range" class="hue" id="pkLit" min="0" max="100" step="1" aria-label="Lightness"><input type="number" class="pnum" id="pkLitN" min="0" max="100" step="1" aria-label="Lightness in per cent">
+  </div>
   <div class="prow"><div class="prev" id="pkPrev"></div><label for="pkHex">Hex</label><input class="phex" id="pkHex" maxlength="7" spellcheck="false"><button type="button" class="eyedrop" id="pkEye" title="Eyedropper" aria-label="Pick a colour from the screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></svg></button></div>
 </div>
 
@@ -522,16 +529,42 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
     x.lineWidth = 2; x.strokeStyle = pk.v > 0.5 ? "#000" : "#fff";
     x.beginPath(); x.arc(px, py, 6, 0, Math.PI * 2); x.stroke();
   }
+  // HSL sliders: show the current colour as hue, saturation and lightness.
+  // Hue comes from pk.h so it isn't lost when the colour is grey.
+  function syncHsl(hex, keep) {
+    const [, s, l] = rgbToHsl(hexToRgb(hex));
+    const H = Math.round(pk.h), S = keep ? keep[1] : Math.round(s * 100), L = keep ? keep[2] : Math.round(l * 100);
+    $("pkHue").value = H; $("pkHueN").value = H;
+    $("pkSat").value = S; $("pkSatN").value = S;
+    $("pkLit").value = L; $("pkLitN").value = L;
+    const css = (sv, lv) => `hsl(${H} ${sv}% ${lv}%)`;
+    $("pkSat").style.background = `linear-gradient(90deg, ${css(0, L)}, ${css(100, L)})`;
+    $("pkLit").style.background = `linear-gradient(90deg, #000, ${css(S, 50)}, #fff)`;
+  }
   function pkFrom(hex) {
     [pk.h, pk.s, pk.v] = hexToHsv(hex);
-    $("pkHue").value = pk.h; $("pkHex").value = hex.toUpperCase(); $("pkPrev").style.background = hex;
-    drawSV();
+    $("pkHex").value = hex.toUpperCase(); $("pkPrev").style.background = hex;
+    syncHsl(hex); drawSV();
   }
   function pkApply() {
     const hex = hsvToHex(pk.h, pk.s, pk.v);
     $("pkHex").value = hex.toUpperCase(); $("pkPrev").style.background = hex; $("pkHex").classList.remove("bad");
-    drawSV(); setColour(pk.id, hex);
+    syncHsl(hex); drawSV(); setColour(pk.id, hex);
   }
+  function hslInput(H, S, L) {
+    H = Math.max(0, Math.min(360, +H || 0)); S = Math.max(0, Math.min(100, +S || 0)); L = Math.max(0, Math.min(100, +L || 0));
+    const hex = "#" + hslToRgb([H, S / 100, L / 100]).map(x => x.toString(16).padStart(2, "0")).join("");
+    const [, hs, hv] = hexToHsv(hex);
+    pk.h = H; pk.s = hs; pk.v = hv;
+    $("pkHex").value = hex.toUpperCase(); $("pkPrev").style.background = hex; $("pkHex").classList.remove("bad");
+    syncHsl(hex, [H, S, L]); drawSV(); setColour(pk.id, hex);
+  }
+  const hslFrom = src => () => {
+    const v = id => $(id + (src === "n" ? "N" : "")).value;
+    hslInput(v("pkHue"), v("pkSat"), v("pkLit"));
+  };
+  for (const id of ["pkSat", "pkLit"]) $(id).addEventListener("input", hslFrom("r"));
+  for (const id of ["pkHueN", "pkSatN", "pkLitN"]) $(id).addEventListener("change", hslFrom("n"));
   function openPicker(id) {
     const P = $("picker");
     if (pk.id === id && P.classList.contains("on")) { closePicker(); return; }
@@ -553,12 +586,12 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
   $("pkSV").addEventListener("pointerdown", e => { svDrag = true; $("pkSV").setPointerCapture(e.pointerId); svAt(e); });
   $("pkSV").addEventListener("pointermove", e => { if (svDrag) svAt(e); });
   $("pkSV").addEventListener("pointerup", () => { svDrag = false; });
-  $("pkHue").addEventListener("input", e => { pk.h = +e.target.value; pkApply(); });
+  $("pkHue").addEventListener("input", hslFrom("r"));
   $("pkHex").addEventListener("input", e => {
     const v = normHex(e.target.value);
     e.target.classList.toggle("bad", !v);
     if (!v) return;
-    [pk.h, pk.s, pk.v] = hexToHsv(v); $("pkHue").value = pk.h; $("pkPrev").style.background = v; drawSV(); setColour(pk.id, v);
+    [pk.h, pk.s, pk.v] = hexToHsv(v); $("pkPrev").style.background = v; syncHsl(v); drawSV(); setColour(pk.id, v);
   });
   document.addEventListener("pointerdown", e => {
     if (pk.id && !$("picker").contains(e.target) && e.target !== $(pk.id)) closePicker();
