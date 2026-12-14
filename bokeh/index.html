@@ -610,7 +610,7 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
     for (const s of SLIDERS) p[s[0]] = s[5];
     Object.assign(p, PRESETS.teal);
     p.preset = "teal";
-    p.snow = inSeason;
+    p.snow = false;
     Object.assign(p, { c4: "#f0b400", c5: "#0e5f78", c6: "#ffffff", nColours: 3 });
     return p;
   }
