@@ -77,6 +77,13 @@ html.embedded #btnFull { display: inline-flex; align-items: center; gap: 6px; }
 .export-row #btnExport { padding: 9px 22px; }
 .export .hint { margin: 0; }
 .opt-custom { font-style: italic; }
+.clear-hint { margin: 14px 0 0; }
+.clear-zone { position: absolute; pointer-events: none; background: repeating-linear-gradient(45deg, rgba(240,180,0,.16) 0 6px, rgba(240,180,0,.04) 6px 12px); border: 0 dashed rgba(240,180,0,.8); opacity: 0; transition: opacity .25s; }
+.frame.show-clear .clear-zone { opacity: 1; }
+#czTop { left: 0; right: 0; top: 0; border-bottom-width: 1px; }
+#czBottom { left: 0; right: 0; bottom: 0; border-top-width: 1px; }
+#czLeft { left: 0; top: 0; bottom: 0; border-right-width: 1px; }
+#czRight { right: 0; top: 0; bottom: 0; border-left-width: 1px; }
 #shapeCtrl select { width: 100%; margin-top: 4px; }
 .custom-size { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
 .custom-size[hidden] { display: none; }
@@ -208,6 +215,7 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
     </div>
     <div class="frame" id="frame">
       <canvas id="preview" width="1600" height="900" aria-label="Background preview. Drag to move the cluster centre."></canvas>
+      <div class="clear-zone" id="czTop"></div><div class="clear-zone" id="czBottom"></div><div class="clear-zone" id="czLeft"></div><div class="clear-zone" id="czRight"></div>
       <div class="marker" id="marker"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="M16 2l5 5h-3.5v7.5H25V11l5 5-5 5v-3.5h-7.5V25H21l-5 5-5-5h3.5v-7.5H7V21l-5-5 5-5v3.5h7.5V7H11z" fill="#f0b400" stroke="#041c24" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
     </div>
     <div class="underbar" id="underbar">
@@ -335,6 +343,8 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
       <p class="hint">Tip: drag the ✥ arrows on the preview to move the cluster centre.</p>
       <label class="check"><input type="checkbox" id="markerToggle" checked> Show cluster centre point</label>
       <div id="grpPlace"></div>
+      <p class="hint clear-hint">Keep areas clear of shapes, for example to leave room for a title.</p>
+      <div id="grpClear"></div>
     </details>
     <details>
       <summary>Gradient, glow and finish</summary>
@@ -397,7 +407,12 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
     ["focusX", "Cluster centre across", 0, 100, 1, 85, "%", "grpPlace"],
     ["focusY", "Cluster centre down", 0, 100, 1, 85, "%", "grpPlace"],
     ["cluster", "Clustering", 0, 100, 1, 75, "%", "grpPlace"],
-    ["spread", "Cluster reach", 10, 150, 1, 60, "%", "grpPlace"],
+    ["spreadX", "Horizontal reach", 10, 150, 1, 60, "%", "grpPlace"],
+    ["spreadY", "Vertical reach", 10, 150, 1, 60, "%", "grpPlace"],
+    ["clearTop", "Keep clear: top", 0, 50, 1, 0, "%", "grpClear"],
+    ["clearBottom", "Keep clear: bottom", 0, 50, 1, 0, "%", "grpClear"],
+    ["clearLeft", "Keep clear: left", 0, 50, 1, 0, "%", "grpClear"],
+    ["clearRight", "Keep clear: right", 0, 50, 1, 0, "%", "grpClear"],
 
     ["gradAngle", "Direction", 0, 360, 1, 180, "°", "grpGrad", "lin"],
     ["gradX", "Centre across", 0, 100, 1, 50, "%", "grpGrad", "rad"],
@@ -540,6 +555,12 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
   document.addEventListener("keydown", e => { if (e.key === "Escape" && pk.id) { const id = pk.id; closePicker(); $(id).focus(); } });
 
 
+  // Older saved options had one "spread" (reach) value: use it for both directions.
+  function migrate(o) {
+    if (o && o.spread != null) { if (o.spreadX == null) o.spreadX = o.spread; if (o.spreadY == null) o.spreadY = o.spread; delete o.spread; }
+    return o;
+  }
+  const withDefaults = o => ({ ...defaults(), ...migrate({ ...o }) });
   function defaults() {
     const p = {};
     for (const s of SLIDERS) p[s[0]] = s[5];
@@ -791,16 +812,34 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
     const focus = p.dofFocus / 100, ap = p.dofAperture / 50;
     const blurAt = z => 1 + 25 * ap * Math.pow(Math.abs(z - focus), 1.9);
     const sx = p.focusX / 100, sy = p.focusY / 100;
-    const sigma = Math.max(0.05, p.spread / 100);
-    const clus = p.cluster / 100;
-    function place() {
-      for (let i = 0; i < 400; i++) {
+    const sigX = Math.max(0.05, (p.spreadX ?? p.spread ?? 60) / 100), sigY = Math.max(0.05, (p.spreadY ?? p.spread ?? 60) / 100);
+    // Share of shapes outside the cluster. Falls off evenly on a log scale, so the
+    // top of the Clustering slider is no more sensitive than the bottom.
+    const bg = Math.pow(10, -2.2 * p.cluster / 100);
+    // Clear areas, as fractions of width and height. A shape's edge (plus some of
+    // its blur) must stay out of them.
+    const cT = (p.clearTop || 0) / 100, cB = (p.clearBottom || 0) / 100, cL = (p.clearLeft || 0) / 100, cR = (p.clearRight || 0) / 100;
+    const anyClear = cT + cB + cL + cR > 0;
+    const x0 = cL, x1 = Math.max(cL + 0.01, 1 - cR), y0 = cT, y1 = Math.max(cT + 0.01, 1 - cB);
+    function inClear(x, y, r) {
+      if (!anyClear) return false;
+      const rx = r * 1.25, ry = r * 1.25 * 16 / 9;
+      return (cL > 0 && x - rx < cL) || (cR > 0 && x + rx > 1 - cR) || (cT > 0 && y - ry < cT) || (cB > 0 && y + ry > 1 - cB);
+    }
+    function place(r) {
+      for (let i = 0; i < 600; i++) {
         const x = rnd() * 1.1 - 0.05, y = rnd() * 1.1 - 0.05;
+        if (inClear(x, y, r)) continue;
         const dx = (x - sx) * 16 / 9, dy = y - sy;
-        const pr = (1 - clus) * (1 - clus) + (1 - (1 - clus) * (1 - clus)) * Math.exp(-(dx * dx + dy * dy) / (2 * sigma * sigma));
+        const pr = bg + (1 - bg) * Math.exp(-(dx * dx) / (2 * sigX * sigX) - (dy * dy) / (2 * sigY * sigY));
         if (rnd() < pr) return [x, y];
       }
-      return [rnd(), rnd()];
+      // Fallback: anywhere in the open area, or skip the shape if it can't fit.
+      for (let i = 0; i < 60; i++) {
+        const x = x0 + rnd() * (x1 - x0), y = y0 + rnd() * (y1 - y0);
+        if (!inClear(x, y, r)) return [x, y];
+      }
+      return null;
     }
     function colour() {
       const c = rnd() * 100 < p.whiteMix ? white : base[Math.floor(rnd() * base.length)];
@@ -812,9 +851,11 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
     const all = [];
     for (const L of layerDefs) {
       for (let i = 0; i < L.n; i++) {
-        const [x, y] = place();
         const v = 1 + (rnd() * 2 - 1) * (p.sizeVar / 100);
         const r = Math.max(0.0008, p.size / 100 * L.mult * v);
+        const pos = place(r);
+        if (!pos) { rnd(); rnd(); rnd(); makeFlakeShape(rnd, p.detail); continue; }
+        const [x, y] = pos;
         const a = L.alpha * (0.55 + rnd() * 0.9);
         const z = Math.max(0, Math.min(1, L.z + (rnd() * 2 - 1) * 0.12));
         all.push({ x, y, r, a, z, col: colour(), shape: makeFlakeShape(rnd, p.detail) });
@@ -967,6 +1008,7 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
       $("metaCount").textContent = Math.round(params.count) + (isSnow(params) ? " snowflakes" : " bokeh");
       updateKeptActive();
       placeMarker();
+      placeClearZones();
       saveLast();
     });
   }
@@ -987,7 +1029,7 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
     let v = null;
     try { v = JSON.parse(localStorage.getItem(LAST_STORE) || "null"); } catch (e) {}
     if (!v || typeof v !== "object" || !v.params) return;
-    Object.assign(params, v.params);
+    Object.assign(params, migrate({ ...v.params }));
     if (Number.isFinite(v.seed)) seed = v.seed;
     if (v.size && [...$("exportSize").options].some(o => o.value === v.size)) $("exportSize").value = v.size;
     if (+v.customW >= 16) $("customW").value = v.customW;
@@ -1030,6 +1072,19 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
   document.addEventListener("fullscreenchange", () => { fsLabel(); frameTop0 = null; sizeChanged(); });
   document.addEventListener("webkitfullscreenchange", () => { fsLabel(); frameTop0 = null; sizeChanged(); });
   if (!canFS) $("btnFull").textContent = "⛶ Open in new tab";
+  function placeClearZones() {
+    $("czTop").style.height = (params.clearTop || 0) + "%";
+    $("czBottom").style.height = (params.clearBottom || 0) + "%";
+    $("czLeft").style.width = (params.clearLeft || 0) + "%";
+    $("czRight").style.width = (params.clearRight || 0) + "%";
+  }
+  let clearShowT = 0;
+  function flashClear() {
+    $("frame").classList.add("show-clear");
+    clearTimeout(clearShowT);
+    clearShowT = setTimeout(() => $("frame").classList.remove("show-clear"), 1600);
+  }
+  for (const id of ["clearTop", "clearBottom", "clearLeft", "clearRight"]) $(id).addEventListener("input", flashClear);
   function placeMarker() { marker.style.left = params.focusX + "%"; marker.style.top = params.focusY + "%"; }
   let dragging = false;
   function dragTo(e) {
@@ -1099,7 +1154,7 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
       depth: Math.round(rr(5, 35)), dofFocus: Math.round(rr(0, 100)), dofAperture: Math.round(rr(20, 90)), detail: Math.round(rr(0, 4)), weight: +rr(0.6, 1.8).toFixed(2),
       softness: +rr(0.3, 1.5).toFixed(2), opacity: +rr(0.8, 1.5).toFixed(2), halo: Math.round(rr(20, 100)),
       whiteMix: Math.round(rr(5, 45)), colourSpread: Math.round(rr(0, 15)), lightVar: Math.round(rr(10, 60)),
-      focusX: Math.round(rr(0, 100)), focusY: Math.round(rr(30, 100)), cluster: Math.round(rr(30, 95)), spread: Math.round(rr(35, 100))
+      focusX: Math.round(rr(0, 100)), focusY: Math.round(rr(30, 100)), cluster: Math.round(rr(30, 95)), spreadX: Math.round(rr(35, 100)), spreadY: Math.round(rr(35, 100))
     });
     seed = newSeed(); activeKey = null;
     syncUI(); schedule();
@@ -1175,9 +1230,9 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
     list.innerHTML = "";
     starters.forEach((st, i) => {
       if (st.params.snow && !inSeason) return;
-      if (!st.thumb) st.thumb = thumbFor({ ...defaults(), ...st.params }, st.seed, st.size);
+      if (!st.thumb) st.thumb = thumbFor(withDefaults(st.params), st.seed, st.size);
       list.appendChild(tile("s" + i, st.thumb, `starter option ${i + 1}`, () => {
-        params = { ...defaults(), ...st.params }; seed = st.seed; if (st.size) applySize(st.size); syncUI(); schedule(); activeKey = "s" + i; updateKeptActive();
+        params = withDefaults(st.params); seed = st.seed; if (st.size) applySize(st.size); syncUI(); schedule(); activeKey = "s" + i; updateKeptActive();
       }, () => {
         starters.splice(i, 1); activeKey = null; saveStarters(); renderStarters();
       }, null, st.size));
@@ -1200,7 +1255,7 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
     $("btnClearKept").hidden = !kept.length;
     kept.forEach((k, i) => {
       list.appendChild(tile("k" + i, k.thumb, `kept option ${i + 1}`, () => {
-        params = { ...defaults(), ...k.params }; seed = k.seed; if (k.size) applySize(k.size); syncUI(); schedule(); activeKey = "k" + i; updateKeptActive();
+        params = withDefaults(k.params); seed = k.seed; if (k.size) applySize(k.size); syncUI(); schedule(); activeKey = "k" + i; updateKeptActive();
       }, () => {
         kept.splice(i, 1);
         activeKey = null;
