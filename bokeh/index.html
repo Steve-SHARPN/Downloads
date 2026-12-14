@@ -44,6 +44,8 @@ html { background: #021219; }
 html.embedded .brand, html.embedded .topbar h1 { display: none; }
 html.embedded .topbar { justify-content: flex-end; }
 html.embedded .app { max-width: none; box-shadow: none; }
+#btnFull { display: none; }
+html.embedded #btnFull { display: inline-flex; align-items: center; gap: 6px; }
 .brand { display: inline-flex; align-items: center; margin-right: 4px; }
 .brand img { display: block; height: 28px; width: auto; }
 .brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
@@ -79,7 +81,7 @@ body.snow .ctrl[data-mode=bokeh], body:not(.snow) .ctrl[data-mode=snow] { displa
 .kept-item .name { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 6px; font-size: 12px; text-align: left; background: linear-gradient(transparent, rgba(0,0,0,.7)); }
 .hint { margin: 0 0 4px; color: var(--muted); font-size: 12.5px; }
 .frame canvas { cursor: crosshair; touch-action: none; }
-.marker { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border: 2px solid var(--accent); border-radius: 50%; pointer-events: none; opacity: 0; transition: opacity .2s; box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
+.marker { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border: 2px solid var(--accent); border-radius: 50%; pointer-events: none; opacity: 1; box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
 .frame:hover .marker, .frame.dragging .marker { opacity: 1; }
 .frame.dragging canvas { cursor: grabbing !important; }
 .frame.hide-marker .marker { display: none; }
@@ -173,6 +175,7 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
       <button id="btnShuffle" title="Same settings, new positions">Randomise positions</button>
       <button id="btnSurprise" title="Randomise the settings as well">Surprise me</button>
       <button id="btnKeep">Keep this option</button>
+      <button id="btnFull" title="Use the whole screen">⛶ Full screen</button>
     </div>
     <div class="frame" id="frame">
       <canvas id="preview" width="1600" height="900" aria-label="Background preview. Drag to move the cluster centre."></canvas>
@@ -930,6 +933,19 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
   window.addEventListener("scroll", stickyShrink, { passive: true });
   window.addEventListener("resize", () => { frameTop0 = null; stickyShrink(); });
   narrowMQ.addEventListener("change", () => { frameTop0 = null; stickyShrink(); });
+  // Full screen (website embed): real full screen where the browser allows it,
+  // otherwise open the tool in its own tab.
+  const canFS = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen) && (document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+  $("btnFull").addEventListener("click", () => {
+    if (!canFS) { window.open(location.href.replace(/[?&]embed=1/, ""), "_blank", "noopener"); return; }
+    if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else { const el = document.documentElement; (el.requestFullscreen || el.webkitRequestFullscreen).call(el); }
+  });
+  const fsLabel = () => { $("btnFull").textContent = fsEl() ? "Exit full screen" : "⛶ Full screen"; };
+  document.addEventListener("fullscreenchange", () => { fsLabel(); frameTop0 = null; sizeChanged(); });
+  document.addEventListener("webkitfullscreenchange", () => { fsLabel(); frameTop0 = null; sizeChanged(); });
+  if (!canFS) $("btnFull").textContent = "⛶ Open in new tab";
   function placeMarker() { marker.style.left = params.focusX + "%"; marker.style.top = params.focusY + "%"; }
   let dragging = false;
   function dragTo(e) {
