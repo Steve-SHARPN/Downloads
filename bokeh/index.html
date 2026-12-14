@@ -920,6 +920,11 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
     ctx.globalCompositeOperation = "source-over";
     ctx.clearRect(0, 0, W, H);
     const bm = bgMode(p), opaque = bm !== "transparent";
+    // "Screen" makes shapes glow on dark backgrounds but hides them on light ones,
+    // so light backgrounds use normal blending.
+    const lum = h => { const [r, g, bl] = hexToRgb(h); return (0.2126 * r + 0.7152 * g + 0.0722 * bl) / 255; };
+    const bgLum = bm === "plain" ? lum(p.skyBot) : bm === "gradient" ? (lum(p.skyTop) + lum(p.skyBot)) / 2 : 0;
+    const blend = bgLum > 0.45 ? "source-over" : "screen";
     if (bm === "plain") {
       ctx.fillStyle = p.skyBot;
       ctx.fillRect(0, 0, W, H);
@@ -982,7 +987,7 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
       bc.globalCompositeOperation = "source-over";
       bc.clearRect(0, 0, W, H);
       blurInto(blurred, layerCanvas, L.blur * p.softness * S);
-      ctx.globalCompositeOperation = "screen";
+      ctx.globalCompositeOperation = blend;
       ctx.drawImage(blurred, 0, 0);
       if (p.halo > 0) {
         bc.clearRect(0, 0, W, H);
