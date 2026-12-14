@@ -106,6 +106,7 @@ button:disabled { opacity: 0.55; cursor: progress; }
 .snowopt input { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
 .snowopt .flake { font-size: 15px; line-height: 1; }
 body.snow .ctrl[data-mode=bokeh], body:not(.snow) .ctrl[data-mode=snow] { display: none; }
+body.circle:not(.snow) .ctrl[data-mode=rot], body.snow .ctrl[data-mode=polyrot], body.circle .ctrl[data-mode=polyrot] { display: none; }
 .kept-item .promote { position: absolute; left: 4px; bottom: 4px; padding: 3px 7px; font-size: 11.5px; border-radius: 4px; background: rgba(0,0,0,0.65); color: #fff; }
 .kept-item .promote:hover { background: var(--accent); color: #062b37; }
 .kept-item .name { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 6px; font-size: 12px; text-align: left; background: linear-gradient(transparent, rgba(0,0,0,.7)); }
@@ -407,6 +408,9 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
     ["detail", "Branch detail", 0, 4, 1, 2, "", "grpFlake", "snow"],
     ["weight", "Line weight", 0.3, 3, 0.05, 1, "×", "grpFlake", "snow"],
     ["rim", "Rim brightness", 0, 100, 1, 55, "%", "grpFlake", "bokeh"],
+    ["rotation", "Rotation", 0, 360, 1, 0, "°", "grpFlake", "rot"],
+    ["rotVar", "Rotation variation", 0, 100, 1, 0, "%", "grpFlake", "polyrot"],
+    ["flakeRotVar", "Rotation variation", 0, 100, 1, 100, "%", "grpFlake", "snow"],
     ["softness", "Softness (blur)", 0, 3, 0.05, 0.8, "×", "grpFlake"],
     ["opacity", "Opacity", 0.1, 2, 0.05, 1.1, "×", "grpFlake"],
     ["halo", "Halo glow", 0, 150, 1, 60, "%", "grpFlake"],
@@ -609,6 +613,7 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
     }
     for (const id of COLOUR_IDS) { $(id).style.background = params[id]; $(id + "Hex").value = params[id].toUpperCase(); $(id + "Hex").classList.remove("bad"); }
     $("bokehShape").value = String(nSides(params));
+    document.body.classList.toggle("circle", !nSides(params));
     $("snowToggle").checked = isSnow(params);
     document.body.classList.toggle("snow", isSnow(params));
     $("shapeTitle").textContent = isSnow(params) ? "Snowflakes" : "Bokeh";
@@ -707,10 +712,10 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
     }
     return d.join("");
   }
-  function drawFlake(ctx, cx, cy, r, shape, lw) {
+  function drawFlake(ctx, cx, cy, r, shape, lw, rot) {
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.rotate(shape.rot);
+    ctx.rotate(rot);
     ctx.lineWidth = lw;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
@@ -721,9 +726,14 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
   // Bokeh disc: soft body with a brighter rim, as [offset, alpha] stops.
   // Polygon bokeh, like a lens aperture with straight blades. Every shape shares one
   // orientation: odd sides point up, even sides sit flat.
+  // Rotation: one angle for all shapes, plus a random share per shape (variation).
+  // Snowflakes keep their original random turn at 100% variation.
+  const rotU = f => f.shape.rot / (Math.PI / 3);
+  const polyRot = (p, f, n) => ((p.rotation || 0) + (p.rotVar || 0) / 100 * (rotU(f) - 0.5) * 360 / n) * Math.PI / 180;
+  const flakeRot = (p, f) => (p.rotation || 0) * Math.PI / 180 + (p.flakeRotVar ?? 100) / 100 * f.shape.rot;
   const nSides = p => { const n = Math.round(+p.sides || 0); return n >= 3 && n <= 8 ? n : 0; };
-  function polyPts(cx, cy, r, n) {
-    const a0 = -Math.PI / 2 + (n % 2 === 0 ? Math.PI / n : 0), pts = [];
+  function polyPts(cx, cy, r, n, rot = 0) {
+    const a0 = -Math.PI / 2 + (n % 2 === 0 ? Math.PI / n : 0) + rot, pts = [];
     for (let k = 0; k < n; k++) { const a = a0 + k * 2 * Math.PI / n; pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); }
     return pts;
   }
@@ -771,13 +781,13 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
             defs.push(`<radialGradient id="${gid}">${stops}</radialGradient>`);
             return `<circle cx="${n2(cx)}" cy="${n2(cy)}" r="${n2(r)}" fill="url(#${gid})" stroke="none"/>`;
           }
-          const pr = polyRim(a, rimK), pts = rr => polyPts(cx, cy, rr, ns).map(([x, y]) => n2(x) + "," + n2(y)).join(" ");
+          const pr = polyRim(a, rimK), pa = polyRot(p, f, ns), pts = rr => polyPts(cx, cy, rr, ns, pa).map(([x, y]) => n2(x) + "," + n2(y)).join(" ");
           const rgb = `rgb(${cr},${cg},${cb})`;
           return `<polygon points="${pts(r)}" fill="${rgb}" fill-opacity="${n2(pr.body)}" stroke="none"/>` +
             (pr.rim > 0 ? `<polygon points="${pts(r * 0.94)}" fill="none" stroke="${rgb}" stroke-opacity="${n2(pr.rim)}" stroke-width="${n2(r * 0.1)}" stroke-linejoin="round"/>` : "");
         }
         const lw = Math.max(0.6, r * 0.075 * p.weight);
-        return `<path transform="translate(${n2(f.x * W)} ${n2(f.y * H)}) rotate(${n2(f.shape.rot * 180 / Math.PI)})" d="${flakePath(r, f.shape)}" stroke="rgb(${cr},${cg},${cb})" stroke-opacity="${n2(a)}" stroke-width="${n2(lw)}"/>`;
+        return `<path transform="translate(${n2(f.x * W)} ${n2(f.y * H)}) rotate(${n2(flakeRot(p, f) * 180 / Math.PI)})" d="${flakePath(r, f.shape)}" stroke="rgb(${cr},${cg},${cb})" stroke-opacity="${n2(a)}" stroke-width="${n2(lw)}"/>`;
       }).join("");
       const blur = Lyr.blur * p.softness * S;
       const attrs = `fill="none" stroke-linecap="round" stroke-linejoin="round"`;
@@ -950,12 +960,12 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
         const [cr, cg, cb] = f.col;
         if (snow) {
           lc.strokeStyle = `rgba(${cr},${cg},${cb},${a})`;
-          drawFlake(lc, cx, cy, r, f.shape, Math.max(0.6, r * 0.075 * p.weight));
+          drawFlake(lc, cx, cy, r, f.shape, Math.max(0.6, r * 0.075 * p.weight), flakeRot(p, f));
         } else {
           const ns = nSides(p);
           if (ns) {
             const pr = polyRim(a, rimK);
-            const trace = rr => { lc.beginPath(); polyPts(cx, cy, rr, ns).forEach(([x, y], k) => k ? lc.lineTo(x, y) : lc.moveTo(x, y)); lc.closePath(); };
+            const pa = polyRot(p, f, ns), trace = rr => { lc.beginPath(); polyPts(cx, cy, rr, ns, pa).forEach(([x, y], k) => k ? lc.lineTo(x, y) : lc.moveTo(x, y)); lc.closePath(); };
             trace(r); lc.fillStyle = `rgba(${cr},${cg},${cb},${pr.body})`; lc.fill();
             if (pr.rim > 0) { trace(r * 0.94); lc.lineJoin = "round"; lc.lineWidth = r * 0.1; lc.strokeStyle = `rgba(${cr},${cg},${cb},${pr.rim})`; lc.stroke(); }
           } else {
@@ -1384,7 +1394,7 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
     sizeChanged();
   });
   $("exportScale").addEventListener("change", sizeChanged);
-  $("bokehShape").addEventListener("change", e => { const n = +e.target.value; if (n) params.sides = n; else delete params.sides; activeKey = null; schedule(); });
+  $("bokehShape").addEventListener("change", e => { const n = +e.target.value; if (n) params.sides = n; else delete params.sides; document.body.classList.toggle("circle", !n); activeKey = null; schedule(); });
   for (const id of ["customW", "customH"]) {
     // Apply only when the box loses focus or Enter is pressed, not while typing.
     const apply = () => { $(id).value = Math.round(Math.min(8192, Math.max(16, +$(id).value || 16))); sizeChanged(); };
