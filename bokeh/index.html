@@ -1265,8 +1265,10 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
   });
   $("exportScale").addEventListener("change", sizeChanged);
   for (const id of ["customW", "customH"]) {
-    $(id).addEventListener("input", () => { if (+$(id).value >= 16) sizeChanged(); });
-    $(id).addEventListener("change", () => { $(id).value = Math.round(Math.min(8192, Math.max(16, +$(id).value || 16))); sizeChanged(); });
+    // Apply only when the box loses focus or Enter is pressed, not while typing.
+    const apply = () => { $(id).value = Math.round(Math.min(8192, Math.max(16, +$(id).value || 16))); sizeChanged(); };
+    $(id).addEventListener("change", apply);
+    $(id).addEventListener("keydown", e => { if (e.key === "Enter") apply(); });
   }
 
   // Smaller PNGs: the browser always writes RGBA, so for opaque images we write
