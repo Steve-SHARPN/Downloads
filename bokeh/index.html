@@ -77,6 +77,7 @@ html.embedded #btnFull { display: inline-flex; align-items: center; gap: 6px; }
 .export-row #btnExport { padding: 9px 22px; }
 .export .hint { margin: 0; }
 .opt-custom { font-style: italic; }
+#shapeCtrl select { width: 100%; margin-top: 4px; }
 .custom-size { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
 .custom-size[hidden] { display: none; }
 .custom-size label { display: inline-flex; align-items: center; gap: 6px; }
@@ -311,6 +312,18 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
     </details>
     <details open>
       <summary id="shapeTitle">Bokeh</summary>
+      <div class="ctrl" data-mode="bokeh" id="shapeCtrl">
+        <label for="bokehShape"><span>Shape</span></label>
+        <select id="bokehShape">
+          <option value="0">Circle</option>
+          <option value="3">Triangle</option>
+          <option value="4">Square</option>
+          <option value="5">Pentagon</option>
+          <option value="6">Hexagon</option>
+          <option value="7">Heptagon</option>
+          <option value="8">Octagon</option>
+        </select>
+      </div>
       <div id="grpFlake"></div>
     </details>
     <details open>
@@ -567,6 +580,7 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
       if (!document.querySelector("#exportFmts input:checked")) document.querySelector('#exportFmts input[value=png]').checked = true;
     }
     for (const id of COLOUR_IDS) { $(id).style.background = params[id]; $(id + "Hex").value = params[id].toUpperCase(); $(id + "Hex").classList.remove("bad"); }
+    $("bokehShape").value = String(nSides(params));
     $("snowToggle").checked = isSnow(params);
     document.body.classList.toggle("snow", isSnow(params));
     $("shapeTitle").textContent = isSnow(params) ? "Snowflakes" : "Bokeh";
@@ -677,6 +691,19 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
   }
 
   // Bokeh disc: soft body with a brighter rim, as [offset, alpha] stops.
+  // Polygon bokeh, like a lens aperture with straight blades. Every shape shares one
+  // orientation: odd sides point up, even sides sit flat.
+  const nSides = p => { const n = Math.round(+p.sides || 0); return n >= 3 && n <= 8 ? n : 0; };
+  function polyPts(cx, cy, r, n) {
+    const a0 = -Math.PI / 2 + (n % 2 === 0 ? Math.PI / n : 0), pts = [];
+    for (let k = 0; k < n; k++) { const a = a0 + k * 2 * Math.PI / n; pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); }
+    return pts;
+  }
+  // Polygon shading: flat body, plus an extra bright rim drawn along the edges.
+  function polyRim(a, rimK) {
+    const body = a * (1 - rimK * 0.45);
+    return { body, rim: Math.min(1, a * rimK * 0.7) };
+  }
   function discStops(a, rimK) {
     const body = a * (1 - rimK * 0.45);
     return [[0, body * 0.85], [0.72, body], [0.93, Math.min(1, body + a * rimK * 0.7)], [1, a * rimK * 0.5]];
@@ -710,9 +737,16 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
         const a = Math.min(1, f.a * p.opacity);
         const [cr, cg, cb] = f.col;
         if (!snow) {
-          const gid = `d${i}_${j}`;
-          defs.push(`<radialGradient id="${gid}">${discStops(a, rimK).map(([o, al]) => `<stop offset="${o}" stop-color="rgb(${cr},${cg},${cb})" stop-opacity="${n2(al)}"/>`).join("")}</radialGradient>`);
-          return `<circle cx="${n2(f.x * W)}" cy="${n2(f.y * H)}" r="${n2(r)}" fill="url(#${gid})" stroke="none"/>`;
+          const gid = `d${i}_${j}`, ns = nSides(p), cx = f.x * W, cy = f.y * H;
+          const stops = discStops(a, rimK).map(([o, al]) => `<stop offset="${o}" stop-color="rgb(${cr},${cg},${cb})" stop-opacity="${n2(al)}"/>`).join("");
+          if (!ns) {
+            defs.push(`<radialGradient id="${gid}">${stops}</radialGradient>`);
+            return `<circle cx="${n2(cx)}" cy="${n2(cy)}" r="${n2(r)}" fill="url(#${gid})" stroke="none"/>`;
+          }
+          const pr = polyRim(a, rimK), pts = rr => polyPts(cx, cy, rr, ns).map(([x, y]) => n2(x) + "," + n2(y)).join(" ");
+          const rgb = `rgb(${cr},${cg},${cb})`;
+          return `<polygon points="${pts(r)}" fill="${rgb}" fill-opacity="${n2(pr.body)}" stroke="none"/>` +
+            (pr.rim > 0 ? `<polygon points="${pts(r * 0.94)}" fill="none" stroke="${rgb}" stroke-opacity="${n2(pr.rim)}" stroke-width="${n2(r * 0.1)}" stroke-linejoin="round"/>` : "");
         }
         const lw = Math.max(0.6, r * 0.075 * p.weight);
         return `<path transform="translate(${n2(f.x * W)} ${n2(f.y * H)}) rotate(${n2(f.shape.rot * 180 / Math.PI)})" d="${flakePath(r, f.shape)}" stroke="rgb(${cr},${cg},${cb})" stroke-opacity="${n2(a)}" stroke-width="${n2(lw)}"/>`;
@@ -870,12 +904,20 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
           lc.strokeStyle = `rgba(${cr},${cg},${cb},${a})`;
           drawFlake(lc, cx, cy, r, f.shape, Math.max(0.6, r * 0.075 * p.weight));
         } else {
-          const rg = lc.createRadialGradient(cx, cy, 0, cx, cy, r);
-          discStops(a, rimK).forEach(([o, al]) => rg.addColorStop(o, `rgba(${cr},${cg},${cb},${al})`));
-          lc.fillStyle = rg;
-          lc.beginPath();
-          lc.arc(cx, cy, r, 0, Math.PI * 2);
-          lc.fill();
+          const ns = nSides(p);
+          if (ns) {
+            const pr = polyRim(a, rimK);
+            const trace = rr => { lc.beginPath(); polyPts(cx, cy, rr, ns).forEach(([x, y], k) => k ? lc.lineTo(x, y) : lc.moveTo(x, y)); lc.closePath(); };
+            trace(r); lc.fillStyle = `rgba(${cr},${cg},${cb},${pr.body})`; lc.fill();
+            if (pr.rim > 0) { trace(r * 0.94); lc.lineJoin = "round"; lc.lineWidth = r * 0.1; lc.strokeStyle = `rgba(${cr},${cg},${cb},${pr.rim})`; lc.stroke(); }
+          } else {
+            const rg = lc.createRadialGradient(cx, cy, 0, cx, cy, r);
+            discStops(a, rimK).forEach(([o, al]) => rg.addColorStop(o, `rgba(${cr},${cg},${cb},${al})`));
+            lc.fillStyle = rg;
+            lc.beginPath();
+            lc.arc(cx, cy, r, 0, Math.PI * 2);
+            lc.fill();
+          }
         }
       }
       const bc = blurred.getContext("2d");
@@ -1280,6 +1322,7 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
     sizeChanged();
   });
   $("exportScale").addEventListener("change", sizeChanged);
+  $("bokehShape").addEventListener("change", e => { const n = +e.target.value; if (n) params.sides = n; else delete params.sides; activeKey = null; schedule(); });
   for (const id of ["customW", "customH"]) {
     // Apply only when the box loses focus or Enter is pressed, not while typing.
     const apply = () => { $(id).value = Math.round(Math.min(8192, Math.max(16, +$(id).value || 16))); sizeChanged(); };
