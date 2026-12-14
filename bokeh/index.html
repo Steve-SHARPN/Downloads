@@ -1157,7 +1157,7 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
     $("btnClearKept").hidden = !kept.length;
     kept.forEach((k, i) => {
       list.appendChild(tile("k" + i, k.thumb, `kept option ${i + 1}`, () => {
-        params = { ...defaults(), ...k.params }; seed = k.seed; syncUI(); schedule(); activeKey = "k" + i; updateKeptActive();
+        params = { ...defaults(), ...k.params }; seed = k.seed; if (k.size) applySize(k.size); syncUI(); schedule(); activeKey = "k" + i; updateKeptActive();
       }, () => {
         kept.splice(i, 1);
         activeKey = null;
@@ -1176,7 +1176,7 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
     const t = document.createElement("canvas");
     t.width = 352; t.height = 198;
     t.getContext("2d").drawImage(preview, 0, 0, t.width, t.height);
-    kept.push({ params: { ...params }, seed, thumb: t.toDataURL("image/jpeg", 0.8) });
+    kept.push({ params: { ...params }, seed, thumb: t.toDataURL("image/jpeg", 0.8), size: currentSize() });
     if (kept.length > 40) kept.shift();
     activeKey = "k" + (kept.length - 1);
     saveKept();
@@ -1244,6 +1244,22 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
     }
     const [w, h] = $("exportSize").value.split("x").map(Number);
     return [w * k, h * k];
+  }
+  // Size saved with a kept option: a preset where one matches, otherwise custom width and height.
+  function currentSize() {
+    const v = $("exportSize").value, k = +$("exportScale").value;
+    if (v === "custom") return { w: Math.round(+$("customW").value), h: Math.round(+$("customH").value), scale: k };
+    const [w, h] = v.split("x").map(Number);
+    return { w, h, scale: k };
+  }
+  function applySize(sz) {
+    const w = Math.round(+sz.w), h = Math.round(+sz.h);
+    if (!(w >= 16 && h >= 16)) return;
+    const preset = [...$("exportSize").options].find(o => o.value === `${w}x${h}`);
+    if (preset) $("exportSize").value = preset.value;
+    else { $("exportSize").value = "custom"; $("customW").value = w; $("customH").value = h; }
+    if ([1, 2, 3].includes(+sz.scale)) $("exportScale").value = String(+sz.scale);
+    sizeChanged();
   }
   function sizeChanged() {
     $("customSize").hidden = $("exportSize").value !== "custom";
