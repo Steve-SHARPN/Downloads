@@ -70,6 +70,12 @@ html.embedded #btnFull { display: inline-flex; align-items: center; gap: 6px; }
 .export-row .fmts { padding: 0; gap: 0 12px; }
 .export-row #btnExport { padding: 9px 22px; }
 .export .hint { margin: 0; }
+.opt-custom { font-style: italic; }
+.custom-size { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.custom-size[hidden] { display: none; }
+.custom-size label { display: inline-flex; align-items: center; gap: 6px; }
+.custom-size input { width: 84px; font: inherit; color: var(--text); background: #0a3644; border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; font-variant-numeric: tabular-nums; }
+.custom-size input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .meta { display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 button, select { font: inherit; color: var(--text); background: #0a3644; border: 1px solid var(--line); border-radius: 6px; padding: 9px 13px; min-height: 40px; cursor: pointer; }
@@ -205,6 +211,8 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
     <div class="export">
       <div class="export-row">
       <select id="exportSize" aria-label="Export size">
+        <option value="custom" data-scale="1" class="opt-custom">Custom size…</option>
+        <hr>
         <optgroup label="Slides">
           <option value="3840x2160" data-scale="1">16:9 4K, 3840 × 2160</option>
           <option value="2560x1440" data-scale="1">16:9, 2560 × 1440</option>
@@ -248,6 +256,12 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
       <label class="check"><input type="checkbox" value="svg"> SVG (vector, no grain)</label>
     </fieldset>
         <button class="primary" id="btnExport">Download image</button>
+      </div>
+      <div class="custom-size" id="customSize" hidden>
+        <label>Width <input type="number" id="customW" min="16" max="8192" step="1" value="1920" inputmode="numeric"></label>
+        <span aria-hidden="true">×</span>
+        <label>Height <input type="number" id="customH" min="16" max="8192" step="1" value="1080" inputmode="numeric"></label>
+        <span class="unit">px</span>
       </div>
       <p class="hint" id="exportOut"></p>
     </div>
@@ -915,6 +929,7 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
       localStorage.setItem(LAST_STORE, JSON.stringify({
         params, seed,
         size: $("exportSize").value, scale: $("exportScale").value,
+        customW: $("customW").value, customH: $("customH").value,
         fmts: [...document.querySelectorAll("#exportFmts input:checked")].map(i => i.value),
         marker: $("markerToggle").checked
       }));
@@ -927,6 +942,8 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
     Object.assign(params, v.params);
     if (Number.isFinite(v.seed)) seed = v.seed;
     if (v.size && [...$("exportSize").options].some(o => o.value === v.size)) $("exportSize").value = v.size;
+    if (+v.customW >= 16) $("customW").value = v.customW;
+    if (+v.customH >= 16) $("customH").value = v.customH;
     if (["1", "2", "3"].includes(String(v.scale))) $("exportScale").value = String(v.scale);
     if (Array.isArray(v.fmts) && v.fmts.length) document.querySelectorAll("#exportFmts input").forEach(i => i.checked = v.fmts.includes(i.value));
     if (v.marker === false) { $("markerToggle").checked = false; $("frame").classList.add("hide-marker"); }
@@ -1214,10 +1231,18 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
   }
   // export size: base frame size times scale; preview follows the aspect ratio
   function exportDims() {
-    const [w, h] = $("exportSize").value.split("x").map(Number), k = +$("exportScale").value;
+    const k = +$("exportScale").value;
+    if ($("exportSize").value === "custom") {
+      const c = id => Math.round(Math.min(8192, Math.max(16, +$(id).value || 0)));
+      return [c("customW") * k, c("customH") * k];
+    }
+    const [w, h] = $("exportSize").value.split("x").map(Number);
     return [w * k, h * k];
   }
   function sizeChanged() {
+    $("customSize").hidden = $("exportSize").value !== "custom";
+    $("exportSize").style.fontStyle = $("exportSize").value === "custom" ? "italic" : "";
+    for (const o of $("exportSize").options) if (o.value !== "custom") o.style.fontStyle = "normal";
     const [W, H] = exportDims(), ar = W / H;
     $("exportOut").textContent = `Exports at ${W} × ${H} px`;
     const long = 1600;
@@ -1233,6 +1258,10 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
     sizeChanged();
   });
   $("exportScale").addEventListener("change", sizeChanged);
+  for (const id of ["customW", "customH"]) {
+    $(id).addEventListener("input", () => { if (+$(id).value >= 16) sizeChanged(); });
+    $(id).addEventListener("change", () => { $(id).value = Math.round(Math.min(8192, Math.max(16, +$(id).value || 16))); sizeChanged(); });
+  }
 
   // Smaller PNGs: the browser always writes RGBA, so for opaque images we write
   // an RGB PNG ourselves (no alpha channel, best-of-five row filters). Lossless.
