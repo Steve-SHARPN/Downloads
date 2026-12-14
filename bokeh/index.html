@@ -76,6 +76,7 @@ body.snow .ctrl[data-mode=bokeh], body:not(.snow) .ctrl[data-mode=snow] { displa
 .frame canvas { cursor: crosshair; touch-action: none; }
 .marker { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border: 2px solid var(--accent); border-radius: 50%; pointer-events: none; opacity: 0; transition: opacity .2s; box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
 .frame:hover .marker, .frame.dragging .marker { opacity: 1; }
+.frame.dragging canvas { cursor: grabbing !important; }
 .frame.hide-marker .marker { display: none; }
 .frame { flex: none; }
 #keptList { max-height: 216px; overflow-y: auto; padding-right: 4px; }
@@ -917,7 +918,16 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
     showVal("focusX"); showVal("focusY"); activeKey = null; schedule();
   }
   preview.addEventListener("pointerdown", e => { dragging = true; frame.classList.add("dragging"); preview.setPointerCapture(e.pointerId); dragTo(e); });
-  preview.addEventListener("pointermove", e => { if (dragging) dragTo(e); });
+  // Hand cursor over the cluster centre circle, closed hand while dragging.
+  function overMarker(e) {
+    if (frame.classList.contains("hide-marker")) return false;
+    const m = marker.getBoundingClientRect();
+    return Math.hypot(e.clientX - (m.left + m.width / 2), e.clientY - (m.top + m.height / 2)) <= 18;
+  }
+  preview.addEventListener("pointermove", e => {
+    if (dragging) dragTo(e);
+    preview.style.cursor = frame.classList.contains("picking") ? "" : dragging ? "grabbing" : overMarker(e) ? "grab" : "";
+  });
   const endDrag = () => { dragging = false; frame.classList.remove("dragging"); };
   preview.addEventListener("pointerup", endDrag);
   preview.addEventListener("pointercancel", endDrag);
