@@ -292,7 +292,7 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
     </div>
     </div>
     <section class="kept">
-      <div class="kept-head"><h2>Starter options</h2><span><button class="linkbtn" id="btnCopyStarters" title="Copy the starter list to send to Claude">Copy list</button><button class="linkbtn" id="btnResetStarters" title="Go back to the built-in starters">Reset</button></span></div>
+      <div class="kept-head"><h2>Starter options</h2></div>
       <div class="kept-list" id="starterList"></div>
       <div class="kept-head"><h2>Your kept options</h2><button class="linkbtn" id="btnClearKept" hidden>Clear all</button></div>
       <div class="kept-list" id="keptList"></div>
@@ -1215,20 +1215,23 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
   $("btnReset").addEventListener("click", () => { params = defaults(); seed = 7; activeKey = null; syncUI(); schedule(); });
 
   // ---------- starter and kept options ----------
+  // Starter options chosen by Steve (14 Dec 2026). Missing values fall back to defaults.
   const STARTERS = [
-    { name: "Teal corner glow", seed: 7, p: {} },
-    { name: "Gold sparkle", seed: 4242, p: { preset: "gold", count: 150, size: 1.5, sizeVar: 70, whiteMix: 10, focusX: 18, focusY: 78, cluster: 70, glowX: 20, glowY: 100 } },
-    { name: "Ice field", seed: 913, p: { preset: "ice", count: 60, size: 3.6, cluster: 25, glow: 25, dofAperture: 70 } },
-    { name: "Midnight depth", seed: 55, p: { preset: "night", count: 45, size: 3.2, dofFocus: 0, dofAperture: 75, cluster: 50 } },
-    { name: "Soft spread", seed: 2026, p: { count: 110, size: 2, cluster: 10, softness: 1.6, halo: 90, glowX: 50, glowY: 110 } },
-    { name: "Snowfall", seed: 1225, snow: true, p: { snow: true, preset: "gold", count: 80, size: 2.6, focusX: 70, focusY: 60, cluster: 55 } }
+    {"params":{"whiteMix":10,"colourSpread":6,"lightVar":35,"count":150,"size":1.5,"sizeVar":70,"depth":16,"dofFocus":100,"dofAperture":50,"detail":2,"weight":1,"rim":55,"softness":0.8,"opacity":1.1,"halo":60,"focusX":18,"focusY":78,"cluster":70,"spread":60,"glow":40,"glowX":20,"glowY":100,"vignette":35,"grain":1.2,"c1":"#f0b400","c2":"#67c7e4","c3":"#e0f4fa","cGlow":"#0e5f78","skyTop":"#020f14","skyBot":"#073847","preset":"gold","snow":false,"c4":"#f0b400","c5":"#0e5f78","c6":"#ffffff","extraColours":0},"seed":4242},
+    {"params":{"whiteMix":40,"colourSpread":6,"lightVar":35,"count":60,"size":3.6,"sizeVar":55,"depth":16,"dofFocus":100,"dofAperture":70,"detail":2,"weight":1,"rim":55,"softness":0.8,"opacity":1.1,"halo":60,"focusX":85,"focusY":85,"cluster":25,"spread":60,"glow":25,"glowX":78,"glowY":100,"vignette":35,"grain":1.2,"c1":"#e0f4fa","c2":"#67c7e4","c3":"#ffffff","cGlow":"#499bb5","skyTop":"#0a4558","skyBot":"#0e5f78","preset":"ice","snow":false,"c4":"#f0b400","c5":"#0e5f78","c6":"#ffffff","extraColours":0},"seed":913},
+    {"params":{"whiteMix":25,"colourSpread":6,"lightVar":35,"count":110,"size":2,"sizeVar":55,"depth":16,"dofFocus":100,"dofAperture":50,"detail":2,"weight":1,"rim":55,"softness":1.6,"opacity":1.1,"halo":90,"focusX":85,"focusY":85,"cluster":10,"spread":60,"glow":40,"glowX":50,"glowY":110,"vignette":35,"grain":1.2,"c1":"#67c7e4","c2":"#499bb5","c3":"#e0f4fa","cGlow":"#0e5f78","skyTop":"#020f14","skyBot":"#062b37","preset":"teal","snow":false,"c4":"#f0b400","c5":"#0e5f78","c6":"#ffffff","extraColours":0},"seed":2026},
+    {"params":{"whiteMix":21,"colourSpread":0,"lightVar":40,"count":70,"size":2.8,"sizeVar":55,"depth":15,"dofFocus":70,"dofAperture":95,"detail":4,"weight":0.7,"rim":55,"softness":0.8,"opacity":1.5,"halo":67,"focusX":50,"focusY":99,"cluster":100,"spreadX":81,"spreadY":46,"clearTop":24,"clearBottom":0,"clearLeft":0,"clearRight":0,"gradAngle":180,"gradX":50,"gradY":100,"gradR":90,"glow":40,"glowX":78,"glowY":100,"vignette":35,"grain":1.2,"c1":"#67c7e4","c2":"#499bb5","c3":"#e0f4fa","cGlow":"#0e5f78","skyTop":"#020f14","skyBot":"#062b37","preset":"teal","snow":true,"c4":"#f0b400","c5":"#0e5f78","c6":"#ffffff","nColours":3},"seed":278484247,"size":{"w":402,"h":874,"scale":3}},
+    {"params":{"whiteMix":0,"colourSpread":3,"lightVar":44,"count":72,"size":2.2,"sizeVar":9,"depth":16,"dofFocus":0,"dofAperture":75,"detail":2,"weight":1,"rim":13,"rotation":8,"rotVar":0,"flakeRotVar":100,"softness":0.8,"opacity":1.1,"halo":60,"focusX":85,"focusY":85,"cluster":50,"spreadX":60,"spreadY":60,"clearTop":0,"clearBottom":0,"clearLeft":0,"clearRight":0,"gradAngle":180,"gradX":50,"gradY":100,"gradR":90,"glow":40,"glowX":78,"glowY":100,"vignette":35,"grain":1.2,"c1":"#499bb5","c2":"#67c7e4","c3":"#f0b400","cGlow":"#062b37","skyTop":"#01080b","skyBot":"#041c24","preset":"night","snow":false,"c4":"#f0b400","c5":"#0e5f78","c6":"#ffffff","nColours":3,"extraColours":0,"sides":6},"seed":55,"size":{"w":1584,"h":396,"scale":1}},
+    {"params":{"whiteMix":0,"colourSpread":3,"lightVar":44,"count":148,"size":4.2,"sizeVar":9,"depth":16,"dofFocus":46,"dofAperture":73,"detail":2,"weight":1,"rim":13,"rotation":13,"rotVar":0,"flakeRotVar":100,"softness":0.3,"opacity":1.2,"halo":21,"focusX":10,"focusY":100,"cluster":40,"spreadX":30,"spreadY":105,"clearTop":7,"clearBottom":0,"clearLeft":0,"clearRight":8,"gradAngle":180,"gradX":50,"gradY":100,"gradR":90,"glow":40,"glowX":78,"glowY":100,"vignette":0,"grain":0,"c1":"#770088","c2":"#004cff","c3":"#028121","cGlow":"#062b37","skyTop":"#01080b","skyBot":"#ffffff","preset":"night","snow":false,"c4":"#ffee00","c5":"#ff8d00","c6":"#e50000","nColours":6,"extraColours":0,"bgMode":"plain","noGlow":true},"seed":135685826,"size":{"w":1584,"h":396,"scale":1}},
+    {"params":{"whiteMix":0,"colourSpread":3,"lightVar":44,"count":148,"size":4.2,"sizeVar":9,"depth":16,"dofFocus":46,"dofAperture":73,"detail":2,"weight":1,"rim":13,"rotation":13,"rotVar":0,"flakeRotVar":100,"softness":0.3,"opacity":1.2,"halo":21,"focusX":50,"focusY":84,"cluster":57,"spreadX":150,"spreadY":85,"clearTop":22,"clearBottom":0,"clearLeft":0,"clearRight":0,"gradAngle":180,"gradX":50,"gradY":100,"gradR":90,"glow":40,"glowX":78,"glowY":100,"vignette":0,"grain":0,"c1":"#770088","c2":"#004cff","c3":"#028121","cGlow":"#062b37","skyTop":"#01080b","skyBot":"#ffffff","preset":"night","snow":false,"c4":"#ffee00","c5":"#ff8d00","c6":"#e50000","nColours":6,"extraColours":0,"bgMode":"plain","noGlow":true},"seed":135685826,"size":{"w":402,"h":874,"scale":1}},
+    {"params":{"whiteMix":11,"colourSpread":3,"lightVar":44,"count":148,"size":4.2,"sizeVar":9,"depth":16,"dofFocus":46,"dofAperture":73,"detail":2,"weight":1,"rim":13,"rotation":13,"rotVar":0,"flakeRotVar":100,"softness":0.3,"opacity":1.2,"halo":21,"focusX":50,"focusY":84,"cluster":57,"spreadX":150,"spreadY":85,"clearTop":22,"clearBottom":0,"clearLeft":0,"clearRight":0,"gradAngle":180,"gradX":50,"gradY":100,"gradR":90,"glow":40,"glowX":78,"glowY":100,"vignette":0,"grain":0,"c1":"#148800","c2":"#65f76a","c3":"#4f9a3e","cGlow":"#ffe241","skyTop":"#01c1ff","skyBot":"#03577b","preset":"night","snow":false,"c4":"#e50000","c5":"#e50000","c6":"#e50000","nColours":3,"extraColours":0,"bgMode":"gradient","noGlow":true},"seed":135685826,"size":{"w":3840,"h":2160,"scale":1}},
+    {"params":{"whiteMix":7,"colourSpread":45,"lightVar":60,"count":199,"size":4.2,"sizeVar":9,"depth":16,"dofFocus":46,"dofAperture":73,"detail":2,"weight":1,"rim":31,"rotation":24,"rotVar":0,"flakeRotVar":100,"softness":0.95,"opacity":1.2,"halo":21,"focusX":50,"focusY":84,"cluster":57,"spreadX":150,"spreadY":85,"clearTop":0,"clearBottom":0,"clearLeft":0,"clearRight":0,"gradAngle":180,"gradX":50,"gradY":100,"gradR":90,"glow":40,"glowX":78,"glowY":100,"vignette":0,"grain":0,"c1":"#88007d","c2":"#c000b0","c3":"#ff65f3","cGlow":"#ffe241","skyTop":"#01c1ff","skyBot":"#03577b","preset":"night","snow":false,"c4":"#e50000","c5":"#e50000","c6":"#e50000","nColours":3,"extraColours":0,"bgMode":"gradient","noGlow":true,"sides":8},"seed":135685826,"size":{"w":3840,"h":2160,"scale":1}},
+    {"params":{"whiteMix":6,"colourSpread":45,"lightVar":86,"count":300,"size":0.3,"sizeVar":71,"depth":16,"dofFocus":36,"dofAperture":8,"detail":2,"weight":1,"rim":0,"rotation":24,"rotVar":0,"flakeRotVar":100,"softness":2.6,"opacity":2,"halo":19,"focusX":53,"focusY":51,"cluster":0,"spreadX":10,"spreadY":10,"clearTop":0,"clearBottom":0,"clearLeft":0,"clearRight":0,"gradAngle":180,"gradX":50,"gradY":100,"gradR":90,"glow":40,"glowX":78,"glowY":100,"vignette":64,"grain":0,"c1":"#ffffff","c2":"#e50000","c3":"#e50000","cGlow":"#ffe241","skyTop":"#01c1ff","skyBot":"#000000","preset":"night","snow":false,"c4":"#e50000","c5":"#e50000","c6":"#e50000","nColours":1,"extraColours":0,"bgMode":"plain","noGlow":true},"seed":135685826,"size":{"w":3840,"h":2160,"scale":1}},
+    {"params":{"whiteMix":6,"colourSpread":12,"lightVar":86,"count":300,"size":0.7,"sizeVar":21,"depth":16,"dofFocus":36,"dofAperture":8,"detail":2,"weight":1,"rim":0,"rotation":24,"rotVar":0,"flakeRotVar":100,"softness":2.6,"opacity":2,"halo":19,"focusX":53,"focusY":51,"cluster":100,"spreadX":150,"spreadY":10,"clearTop":14,"clearBottom":15,"clearLeft":0,"clearRight":0,"gradAngle":180,"gradX":50,"gradY":100,"gradR":90,"glow":40,"glowX":78,"glowY":100,"vignette":64,"grain":0,"c1":"#eac20f","c2":"#e50000","c3":"#e50000","cGlow":"#ffe241","skyTop":"#01c1ff","skyBot":"#000000","preset":"night","snow":false,"c4":"#e50000","c5":"#e50000","c6":"#e50000","nColours":1,"extraColours":0,"bgMode":"plain","noGlow":true},"seed":437709451,"size":{"w":3840,"h":2160,"scale":1}},
+    {"params":{"whiteMix":6,"colourSpread":12,"lightVar":86,"count":300,"size":0.7,"sizeVar":21,"depth":16,"dofFocus":36,"dofAperture":8,"detail":2,"weight":1,"rim":0,"rotation":24,"rotVar":0,"flakeRotVar":100,"softness":2.6,"opacity":2,"halo":19,"focusX":52,"focusY":0,"cluster":100,"spreadX":150,"spreadY":36,"clearTop":0,"clearBottom":7,"clearLeft":0,"clearRight":0,"gradAngle":180,"gradX":50,"gradY":100,"gradR":90,"glow":40,"glowX":78,"glowY":100,"vignette":64,"grain":0,"c1":"#51eb0f","c2":"#e50000","c3":"#e50000","cGlow":"#ffe241","skyTop":"#01c1ff","skyBot":"#000000","preset":"night","snow":false,"c4":"#e50000","c5":"#e50000","c6":"#e50000","nColours":1,"extraColours":0,"bgMode":"plain","noGlow":true},"seed":437709451,"size":{"w":3840,"h":2160,"scale":1}},
+    {"params":{"whiteMix":0,"colourSpread":4,"lightVar":35,"count":622,"size":1,"sizeVar":83,"depth":48,"dofFocus":49,"dofAperture":34,"detail":2,"weight":1,"rim":10,"rotation":24,"rotVar":0,"flakeRotVar":100,"softness":0,"opacity":1.15,"halo":19,"focusX":52,"focusY":0,"cluster":100,"spreadX":150,"spreadY":36,"clearTop":0,"clearBottom":11,"clearLeft":0,"clearRight":0,"gradAngle":180,"gradX":0,"gradY":0,"gradR":100,"glow":79,"glowX":82,"glowY":35,"vignette":0,"grain":0,"c1":"#000000","c2":"#e50000","c3":"#e50000","cGlow":"#ffffff","skyTop":"#ff2a00","skyBot":"#bdb300","preset":"night","snow":false,"c4":"#e50000","c5":"#e50000","c6":"#e50000","nColours":1,"extraColours":0,"bgMode":"gradient","noGlow":true,"gradType":"radial"},"seed":437709451,"size":{"w":3840,"h":2160,"scale":1}},
+    {"params":{"whiteMix":0,"colourSpread":4,"lightVar":35,"count":622,"size":1,"sizeVar":83,"depth":48,"dofFocus":49,"dofAperture":34,"detail":2,"weight":1,"rim":10,"rotation":24,"rotVar":0,"flakeRotVar":100,"softness":0,"opacity":1.15,"halo":19,"focusX":52,"focusY":0,"cluster":100,"spreadX":150,"spreadY":36,"clearTop":0,"clearBottom":11,"clearLeft":0,"clearRight":0,"gradAngle":180,"gradX":0,"gradY":0,"gradR":100,"glow":79,"glowX":82,"glowY":35,"vignette":0,"grain":0,"c1":"#000000","c2":"#e50000","c3":"#e50000","cGlow":"#ffffff","skyTop":"#ff2a00","skyBot":"#bdb300","preset":"night","snow":false,"c4":"#e50000","c5":"#e50000","c6":"#e50000","nColours":1,"extraColours":0,"bgMode":"gradient","noGlow":true,"gradType":"radial"},"seed":437709451,"size":{"w":402,"h":874,"scale":3}}
   ];
-  const starterParams = st => {
-    const d = defaults();
-    d.snow = false;
-    if (st.p.preset) Object.assign(d, PRESETS[st.p.preset]);
-    return Object.assign(d, st.p);
-  };
   const STORE = "sharpn-bokeh-kept-v2";
   function loadKept() {
     try { const v = JSON.parse(localStorage.getItem(STORE) || "[]"); if (Array.isArray(v)) kept = v; } catch (e) { kept = []; }
@@ -1267,17 +1270,8 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
     }
     return b;
   }
-  // Starter list: built-in, unless edited in this browser (temporary curation mode).
-  const STARTER_STORE = "sharpn-bokeh-starters-edit-v1";
-  let starters = null;
-  const builtInStarters = () => STARTERS.map(st => ({ params: starterParams(st), seed: st.seed }));
-  function loadStarters() {
-    try { const v = JSON.parse(localStorage.getItem(STARTER_STORE) || "null"); if (Array.isArray(v)) { starters = v; return; } } catch (e) {}
-    starters = builtInStarters();
-  }
-  function saveStarters() {
-    try { localStorage.setItem(STARTER_STORE, JSON.stringify(starters.map(({ params, seed, size }) => (size ? { params, seed, size } : { params, seed })))); } catch (e) {}
-  }
+  const starters = STARTERS.map(st => ({ ...st }));
+  function loadStarters() {}
   function renderStarters() {
     const list = $("starterList");
     list.innerHTML = "";
@@ -1286,20 +1280,9 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
       if (!st.thumb) st.thumb = thumbFor(withDefaults(st.params), st.seed, st.size);
       list.appendChild(tile("s" + i, st.thumb, `starter option ${i + 1}`, () => {
         params = withDefaults(st.params); seed = st.seed; if (st.size) applySize(st.size); syncUI(); schedule(); activeKey = "s" + i; updateKeptActive();
-      }, () => {
-        starters.splice(i, 1); activeKey = null; saveStarters(); renderStarters();
-      }, null, st.size));
+      }, null, null, st.size));
     });
   }
-  $("btnResetStarters").addEventListener("click", () => {
-    try { localStorage.removeItem(STARTER_STORE); } catch (e) {}
-    starters = builtInStarters(); activeKey = null; renderStarters(); toast("Starters reset");
-  });
-  $("btnCopyStarters").addEventListener("click", async () => {
-    const text = JSON.stringify(starters.map(({ params, seed, size }) => (size ? { params, seed, size } : { params, seed })));
-    try { await navigator.clipboard.writeText(text); toast("Starter list copied. Paste it to Claude."); }
-    catch (e) { toast("Couldn't copy here. Try again from the full page."); }
-  });
 
   function renderKept() {
     const list = $("keptList");
@@ -1314,10 +1297,7 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
         activeKey = null;
         saveKept();
         renderKept();
-      }, () => {
-        starters.push({ params: { ...k.params }, seed: k.seed, thumb: k.thumb, ...(k.size ? { size: k.size } : {}) });
-        saveStarters(); renderStarters(); toast("Added to starter options");
-      }, k.size));
+      }, null, k.size));
     });
   }
   function updateKeptActive() {
