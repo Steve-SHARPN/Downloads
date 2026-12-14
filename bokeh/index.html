@@ -26,6 +26,9 @@
 html, body { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--text); font: 14px/1.45 var(--font-body); }
 .app { display: grid; grid-template-columns: minmax(0, 1fr) 340px; height: 100%; }
+/* Cap the width so a 16:9 preview fills the stage on big screens, and centre it. */
+html { background: #021219; }
+.app { max-width: max(1100px, calc(68vh * 16 / 9 + 380px)); margin: 0 auto; background: var(--bg); box-shadow: 0 0 0 1px var(--line); }
 .stage { display: flex; flex-direction: column; gap: 16px; padding: 20px; overflow-y: auto; }
 .topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .topbar h1 { font: 600 20px/1.1 var(--font-head); margin: 0 auto 0 0; }
