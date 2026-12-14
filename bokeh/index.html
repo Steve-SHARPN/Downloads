@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script>if (/[?&]embed=1/.test(location.search)) document.documentElement.classList.add("embedded");</script>
 <style>
 :root {
   --bg: #041c24;
@@ -39,6 +40,10 @@ html { background: #021219; }
 .stage { display: flex; flex-direction: column; gap: 16px; padding: 20px; overflow-y: auto; }
 .topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .topbar h1 { font: 600 20px/1.1 var(--font-head); margin: 0 auto 0 0; }
+/* Inside the sharpn.co.uk/bokeh page: the site already has the logo and heading. */
+html.embedded .brand, html.embedded .topbar h1 { display: none; }
+html.embedded .topbar { justify-content: flex-end; }
+html.embedded .app { max-width: none; box-shadow: none; }
 .brand { display: inline-flex; align-items: center; margin-right: 4px; }
 .brand img { display: block; height: 28px; width: auto; }
 .brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
