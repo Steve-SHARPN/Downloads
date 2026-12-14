@@ -37,6 +37,12 @@ html { background: #021219; }
   .rail-cols > details { break-inside: avoid; }
   .rail > .row:first-child, .rail > #exportOut, .rail > #exportFmts { max-width: 100%; }
 }
+/* Full screen: keep two columns on any screen 1500 px or wider. */
+@media (min-width: 1500px) {
+  html.fs .app { grid-template-columns: minmax(0, 1fr) 660px; max-width: none; }
+  html.fs .rail-cols { columns: 2; column-gap: 28px; }
+  html.fs .rail-cols > details { break-inside: avoid; }
+}
 .stage { display: flex; flex-direction: column; gap: 16px; padding: 20px; overflow-y: auto; }
 .topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .topbar h1 { font: 600 20px/1.1 var(--font-head); margin: 0 auto 0 0; }
@@ -978,7 +984,7 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
     if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
     else { const el = document.documentElement; (el.requestFullscreen || el.webkitRequestFullscreen).call(el); }
   });
-  const fsLabel = () => { $("btnFull").textContent = fsEl() ? "Exit full screen" : "⛶ Full screen"; };
+  const fsLabel = () => { $("btnFull").textContent = fsEl() ? "Exit full screen" : "⛶ Full screen"; document.documentElement.classList.toggle("fs", !!fsEl()); };
   document.addEventListener("fullscreenchange", () => { fsLabel(); frameTop0 = null; sizeChanged(); });
   document.addEventListener("webkitfullscreenchange", () => { fsLabel(); frameTop0 = null; sizeChanged(); });
   if (!canFS) $("btnFull").textContent = "⛶ Open in new tab";
