@@ -12,6 +12,7 @@ Files offered for download on www.sharpn.co.uk, served at **files.sharpn.co.uk**
    - `course-outlines/` course outline PDFs
    - `training/` files for course attendees
    - `resources/` free downloadable resources (templates, toolbars and so on)
+   - `bokeh/` the SHARPN Bokeh Background Generator web tool (`bokeh/index.html`, served at files.sharpn.co.uk/bokeh/). sharpn.co.uk/bokeh redirects here.
    - `share-images/` Open Graph (LinkedIn) share images, 1200 x 630 PNG. These open in the browser rather than download, so Webflow can use them by URL.
 2. Name it the way it should arrive on someone's computer: lowercase, hyphens, no spaces, starting `sharpn-`. For example `sharpn-quick-access-toolbar.zip`.
 3. To update a file, upload a new version with exactly the same name and folder. The link stays the same, so website buttons keep working.
