@@ -117,7 +117,7 @@ body.snow .ctrl[data-mode=bokeh], body:not(.snow) .ctrl[data-mode=snow] { displa
 .linkbtn[hidden] { display: none; }
 .kept h2 { font: 600 14px var(--font-head); color: var(--muted); margin: 0 0 8px; }
 .kept-list { display: flex; flex-wrap: wrap; gap: 10px; }
-.kept-item { position: relative; width: 176px; aspect-ratio: 16 / 9; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; padding: 0; background: #000; min-height: 0; }
+.kept-item { position: relative; height: 99px; width: auto; aspect-ratio: 16 / 9; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; padding: 0; background: #000; min-height: 0; }
 .kept-item img { width: 100%; height: 100%; display: block; object-fit: cover; }
 .kept-item.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .kept-item .x { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; font-size: 14px; line-height: 24px; text-align: center; border-radius: 50%; background: rgba(0,0,0,0.6); }
@@ -188,8 +188,8 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
   .export-row #btnExport { flex: 1 1 100%; }
   .rail { order: 5; border-left: 0; border-top: 1px solid var(--line); overflow: visible; }
   .kept { order: 6; padding: 8px 16px 24px; }
-  .kept-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .kept-item { width: 100%; }
+  .kept-list { gap: 8px; }
+  .kept-item { height: 84px; }
   .topbar button, .snowopt { flex: 1 1 auto; justify-content: center; }
 }
 </style>
@@ -1129,14 +1129,15 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
     try { localStorage.setItem(STORE, JSON.stringify(kept)); }
     catch (e) { toast("Couldn't save in this browser. Kept options will last until you close the page."); }
   }
-  function thumbFor(p, sd) {
-    const t = document.createElement("canvas");
-    t.width = 352; t.height = 198;
+  function thumbFor(p, sd, size) {
+    const t = document.createElement("canvas"), r = size && size.w > 0 && size.h > 0 ? size.w / size.h : 16 / 9;
+    t.width = r >= 1 ? 352 : Math.round(352 * r); t.height = r >= 1 ? Math.round(352 / r) : 352;
     render(t, p, buildScene(p, sd), false);
     return t.toDataURL("image/jpeg", 0.85);
   }
-  function tile(key, thumb, label, onPick, onRemove, onPromote) {
+  function tile(key, thumb, label, onPick, onRemove, onPromote, size) {
     const b = document.createElement("button");
+    if (size && size.w > 0 && size.h > 0) b.style.aspectRatio = `${size.w} / ${size.h}`;
     b.className = "kept-item" + (key === activeKey ? " active" : "");
     b.dataset.key = key;
     b.setAttribute("aria-label", "Use " + label);
@@ -1167,19 +1168,19 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
     starters = builtInStarters();
   }
   function saveStarters() {
-    try { localStorage.setItem(STARTER_STORE, JSON.stringify(starters.map(({ params, seed }) => ({ params, seed })))); } catch (e) {}
+    try { localStorage.setItem(STARTER_STORE, JSON.stringify(starters.map(({ params, seed, size }) => (size ? { params, seed, size } : { params, seed })))); } catch (e) {}
   }
   function renderStarters() {
     const list = $("starterList");
     list.innerHTML = "";
     starters.forEach((st, i) => {
       if (st.params.snow && !inSeason) return;
-      if (!st.thumb) st.thumb = thumbFor({ ...defaults(), ...st.params }, st.seed);
+      if (!st.thumb) st.thumb = thumbFor({ ...defaults(), ...st.params }, st.seed, st.size);
       list.appendChild(tile("s" + i, st.thumb, `starter option ${i + 1}`, () => {
-        params = { ...defaults(), ...st.params }; seed = st.seed; syncUI(); schedule(); activeKey = "s" + i; updateKeptActive();
+        params = { ...defaults(), ...st.params }; seed = st.seed; if (st.size) applySize(st.size); syncUI(); schedule(); activeKey = "s" + i; updateKeptActive();
       }, () => {
         starters.splice(i, 1); activeKey = null; saveStarters(); renderStarters();
-      }));
+      }, null, st.size));
     });
   }
   $("btnResetStarters").addEventListener("click", () => {
@@ -1187,7 +1188,7 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
     starters = builtInStarters(); activeKey = null; renderStarters(); toast("Starters reset");
   });
   $("btnCopyStarters").addEventListener("click", async () => {
-    const text = JSON.stringify(starters.map(({ params, seed }) => ({ params, seed })));
+    const text = JSON.stringify(starters.map(({ params, seed, size }) => (size ? { params, seed, size } : { params, seed })));
     try { await navigator.clipboard.writeText(text); toast("Starter list copied. Paste it to Claude."); }
     catch (e) { toast("Couldn't copy here. Try again from the full page."); }
   });
@@ -1206,9 +1207,9 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
         saveKept();
         renderKept();
       }, () => {
-        starters.push({ params: { ...k.params }, seed: k.seed, thumb: k.thumb });
+        starters.push({ params: { ...k.params }, seed: k.seed, thumb: k.thumb, ...(k.size ? { size: k.size } : {}) });
         saveStarters(); renderStarters(); toast("Added to starter options");
-      }));
+      }, k.size));
     });
   }
   function updateKeptActive() {
@@ -1216,7 +1217,8 @@ body.g-rad .ctrl[data-mode=lin], body:not(.g-rad) .ctrl[data-mode=rad] { display
   }
   $("btnKeep").addEventListener("click", () => {
     const t = document.createElement("canvas");
-    t.width = 352; t.height = 198;
+    const pr = preview.width / preview.height;
+    t.width = pr >= 1 ? 352 : Math.round(352 * pr); t.height = pr >= 1 ? Math.round(352 / pr) : 352;
     t.getContext("2d").drawImage(preview, 0, 0, t.width, t.height);
     kept.push({ params: { ...params }, seed, thumb: t.toDataURL("image/jpeg", 0.8), size: currentSize() });
     if (kept.length > 40) kept.shift();
