@@ -1,0 +1,9 @@
+# Block AI training and AI crawlers from files.sharpn.co.uk (22 Dec 2026)
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: Google-Extended
+User-agent: CCBot
+User-agent: meta-externalagent
+User-agent: Applebot-Extended
+User-agent: Bytespider
+Disallow: /
