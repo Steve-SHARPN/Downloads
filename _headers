@@ -28,3 +28,8 @@
   Content-Disposition: attachment
 /*.exportedUI
   Content-Disposition: attachment
+
+# Keep the free resources out of search results (Steve, 23 Dec 2026).
+# Course outlines and share images are left out on purpose.
+/resources/*
+  X-Robots-Tag: noindex
